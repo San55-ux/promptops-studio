@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PromptOps Studio — Interactive Prompt Engineering & Evaluation Sandbox</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Outfit:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <!-- Top Header -->
+    <header class="app-header">
+        <div class="logo">
+            <i class="fa-solid fa-wand-magic-sparkles logo-icon"></i>
+            <h1>PromptOps <span class="accent-text">Studio</span></h1>
+            <span class="badge">V1.0 (Developer Sandbox)</span>
+        </div>
+        <div class="header-actions">
+            <div class="api-key-container">
+                <i class="fa-solid fa-key icon-key"></i>
+                <input type="password" id="apiKeyInput" placeholder="Enter Gemini or OpenAI API Key..." title="Leave empty for Simulation Mode">
+                <span class="mode-badge simulated" id="modeBadge">Simulation Mode</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Workspace Grid -->
+    <main class="app-grid">
+        
+        <!-- Left Sidebar: Templates & Configurations -->
+        <section class="panel sidebar-panel">
+            <div class="panel-header">
+                <h2><i class="fa-solid fa-cubes"></i> Configurations & Presets</h2>
+            </div>
+            
+            <div class="panel-body">
+                <!-- Select Template Preset -->
+                <div class="control-group">
+                    <label for="templateSelector">Prompt Template Preset</label>
+                    <select id="templateSelector">
+                        <option value="">-- Custom Prompt --</option>
+                    </select>
+                </div>
+
+                <!-- LLM Settings -->
+                <div class="control-group">
+                    <label for="modelSelector">LLM Target Model</label>
+                    <select id="modelSelector">
+                        <optgroup label="Google Gemini">
+                            <option value="gemini-1.5-flash" selected>Gemini 1.5 Flash (Default)</option>
+                            <option value="gemini-1.5-pro">Gemini 1.5 Pro</option>
+                        </optgroup>
+                        <optgroup label="OpenAI GPT">
+                            <option value="gpt-4o-mini">GPT-4o Mini</option>
+                            <option value="gpt-4o">GPT-4o</option>
+                        </optgroup>
+                    </select>
+                </div>
+
+                <div class="control-row">
+                    <div class="control-group flex-1">
+                        <label for="temperatureRange">Temperature: <span id="tempVal">0.7</span></label>
+                        <input type="range" id="temperatureRange" min="0" max="2" step="0.1" value="0.7">
+                    </div>
+                </div>
+
+                <!-- Prompting Techniques -->
+                <div class="control-group">
+                    <label for="techniqueSelector">Prompting Technique</label>
+                    <select id="techniqueSelector">
+                        <option value="zero-shot">Zero-shot Prompting</option>
+                        <option value="cot">Chain-of-Thought (CoT)</option>
+                        <option value="few-shot">Few-shot Prompting</option>
+                    </select>
+                </div>
+
+                <!-- Dynamic Variables Injector -->
+                <div class="variables-section">
+                    <div class="section-title">
+                        <h3><i class="fa-solid fa-brackets-curly"></i> Prompt Variables</h3>
+                        <span class="tooltip-icon" title="These variables will replace {{variable_name}} templates automatically in your User Prompt.">?</span>
+                    </div>
+                    <div id="variablesContainer" class="variables-list">
+                        <!-- Dynamic fields injected here -->
+                        <div class="empty-state">Select a template to view parameters</div>
+                    </div>
+                </div>
+
+                <!-- Schema Enforcement -->
+                <div class="schema-section">
+                    <div class="section-title">
+                        <label class="switch-container">
+                            <input type="checkbox" id="enforceJsonCheckbox">
+                            <span class="slider"></span>
+                            <h3>Enforce JSON Output Schema</h3>
+                        </label>
+                    </div>
+                    <div id="schemaEditorContainer" class="hidden">
+                        <textarea id="schemaTextArea" placeholder="Enter JSON Schema..."></textarea>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Center Panel: Prompts & Workflows -->
+        <section class="panel playground-panel">
+            <div class="panel-header tab-header">
+                <button class="tab-btn active" id="playgroundTabBtn">
+                    <i class="fa-solid fa-code"></i> Playground
+                </button>
+                <button class="tab-btn" id="selfCorrectTabBtn">
+                    <i class="fa-solid fa-arrows-spin"></i> Self-Correction Agent Loop
+                </button>
+            </div>
+
+            <!-- Playground Content -->
+            <div class="panel-body playground-content tab-content" id="playgroundTab">
+                <div class="editor-section">
+                    <div class="editor-header">
+                        <span><i class="fa-solid fa-terminal"></i> System Prompt (Instruction)</span>
+                    </div>
+                    <textarea id="systemPromptArea" class="mono-code" placeholder="System/Role instructions here..."></textarea>
+                </div>
+
+                <div class="editor-section margin-top-md">
+                    <div class="editor-header">
+                        <span><i class="fa-solid fa-paragraph"></i> User Input Template</span>
+                    </div>
+                    <textarea id="userInputTemplateArea" class="mono-code" placeholder="Write user prompt using variables: e.g. Review this code: {{code_snippet}}..."></textarea>
+                </div>
+
+                <!-- Few-shot example setup (displays only when few-shot is selected) -->
+                <div id="fewShotSetupContainer" class="editor-section margin-top-md hidden">
+                    <div class="editor-header">
+                        <span><i class="fa-solid fa-list-ol"></i> Few-Shot Examples Manager</span>
+                        <button type="button" class="btn-sm" id="addExampleBtn"><i class="fa-solid fa-plus"></i> Add Example</button>
+                    </div>
+                    <div id="fewShotExamplesList">
+                        <!-- Example entries go here -->
+                    </div>
+                </div>
+
+                <div class="action-footer">
+                    <button class="btn btn-primary" id="runPromptBtn">
+                        <i class="fa-solid fa-play"></i> Compile & Execute Prompt
+                    </button>
+                </div>
+            </div>
+
+            <!-- Self-Correction Agent Content -->
+            <div class="panel-body self-correct-content tab-content hidden" id="selfCorrectTab">
+                <div class="info-banner">
+                    <i class="fa-solid fa-circle-info"></i>
+                    <p>This flow runs a multi-iteration evaluation loop. If the LLM output violates the JSON schema, the agent will capture the validation exception and feed it back to the model for self-correction.</p>
+                </div>
+
+                <div class="editor-section">
+                    <div class="editor-header">
+                        <span>Prompt to run:</span>
+                    </div>
+                    <textarea id="selfCorrectPromptArea" class="mono-code" placeholder="Prompt that requires specific JSON formatting..."></textarea>
+                </div>
+
+                <div class="action-footer">
+                    <button class="btn btn-purple" id="runSelfCorrectBtn">
+                        <i class="fa-solid fa-rotate"></i> Run Self-Correction Agent
+                    </button>
+                </div>
+
+                <div class="agent-log-container hidden" id="agentLogContainer">
+                    <h4>Agent Execution Timeline</h4>
+                    <div class="timeline" id="agentTimeline">
+                        <!-- Timeline nodes injected here -->
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Right Panel: Results & Evaluation Scorecard -->
+        <section class="panel output-panel">
+            <div class="panel-header">
+                <h2><i class="fa-solid fa-chart-simple"></i> Response & Evaluations</h2>
+            </div>
+            
+            <div class="panel-body output-flex">
+                <!-- Meta Info Dashboard -->
+                <div class="meta-dashboard">
+                    <div class="meta-stat">
+                        <span class="meta-label">Latency</span>
+                        <span class="meta-value" id="metaLatency">—</span>
+                    </div>
+                    <div class="meta-stat">
+                        <span class="meta-label">Input Tokens</span>
+                        <span class="meta-value" id="metaInputTokens">—</span>
+                    </div>
+                    <div class="meta-stat">
+                        <span class="meta-label">Output Tokens</span>
+                        <span class="meta-value" id="metaOutputTokens">—</span>
+                    </div>
+                    <div class="meta-stat">
+                        <span class="meta-label">Eval Score</span>
+                        <span class="meta-value" id="metaScore">—</span>
+                    </div>
+                </div>
+
+                <!-- Raw Output Editor -->
+                <div class="output-viewer flex-1">
+                    <div class="viewer-header">
+                        <span><i class="fa-solid fa-code"></i> Model Output (Cleaned Response)</span>
+                        <button class="btn-icon" id="copyOutputBtn" title="Copy Output"><i class="fa-regular fa-copy"></i></button>
+                    </div>
+                    <div class="output-scroll">
+                        <pre id="outputPre" class="mono-code">No execution has run yet. Adjust parameters and click Run.</pre>
+                    </div>
+                </div>
+
+                <!-- Evaluation checklist -->
+                <div class="eval-dashboard">
+                    <h3><i class="fa-solid fa-square-poll-vertical"></i> Automatic Evaluator Scorecard</h3>
+                    <div class="score-bar-container">
+                        <div class="score-fill" id="scoreBarFill" style="width: 0%"></div>
+                    </div>
+                    <div class="eval-checklist" id="evalChecklist">
+                        <div class="empty-state">No evaluations performed yet.</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Overlay Loader -->
+    <div class="loader-overlay hidden" id="loaderOverlay">
+        <div class="spinner-container">
+            <div class="spinner"></div>
+            <p id="loaderText">Running model query and evaluation...</p>
+        </div>
+    </div>
+
+    <!-- Script connection -->
+    <script src="app.js"></script>
+</body>
+</html>
